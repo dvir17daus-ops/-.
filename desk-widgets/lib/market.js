@@ -229,4 +229,15 @@ export function fetchQuotes(symbols, range, interval, maxAgeMs) {
     });
 }
 
+// For the UI: when the cached quotes were fetched, and whether Yahoo is blocking us.
+export function marketStatus(symbols, range, interval) {
+  const cache = readCache();
+  const tag = (range || "1d") + "|" + (interval || "5m") + "|";
+  const times = symbols.map((s) => cache.rows && cache.rows[tag + s.symbol]).filter(Boolean).map((c) => c.at);
+  return {
+    updatedAt: times.length ? Math.min.apply(null, times) : null,
+    blocked: !!(cache.blockedUntil && Date.now() < cache.blockedUntil),
+  };
+}
+
 export const priceDigits = (p) => (p >= 10000 ? 0 : p >= 10 ? 2 : p >= 1 ? 3 : 4);

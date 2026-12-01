@@ -84,6 +84,7 @@ const STR = {
     market: "שוק ההון",
     open: "פתוח",
     closed: "סגור",
+    rateLimited: "Yahoo חוסם זמנית בקשות. אנסה שוב בעוד כמה דקות.",
 
     nowPlaying: "מתנגן עכשיו",
     nothingPlaying: "לא מתנגן כרגע",
@@ -177,6 +178,7 @@ const STR = {
     market: "Markets",
     open: "open",
     closed: "closed",
+    rateLimited: "Yahoo is rate-limiting requests. Retrying in a few minutes.",
 
     nowPlaying: "Now playing",
     nothingPlaying: "Nothing playing",

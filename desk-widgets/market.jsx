@@ -4,7 +4,7 @@ import { widget } from "./lib/config";
 import { Card, Message, Sparkline, Dot, widgetClass, Nothing, ellipsis as ellipsisCls } from "./lib/ui";
 import { t } from "./lib/i18n";
 import { num, signedPct, timeOf } from "./lib/format";
-import { normalizeSymbols, fetchQuotes, priceDigits } from "./lib/market";
+import { normalizeSymbols, fetchQuotes, marketStatus, priceDigits } from "./lib/market";
 
 const cfg = widget("market");
 const symbols = normalizeSymbols(cfg.symbols);
@@ -16,9 +16,10 @@ export const initialState = { rows: null };
 
 export const command = enabled
   ? (dispatch) =>
-      fetchQuotes(symbols, cfg.range, cfg.interval, refreshFrequency).then((rows) =>
-        dispatch({ type: "DATA", rows, at: Date.now() })
-      )
+      fetchQuotes(symbols, cfg.range, cfg.interval, refreshFrequency).then((rows) => {
+        const st = marketStatus(symbols, cfg.range, cfg.interval);
+        dispatch({ type: "DATA", rows, at: st.updatedAt, blocked: st.blocked });
+      })
   : undefined;
 
 export const updateState = (event, prev) => {
@@ -29,7 +30,7 @@ export const updateState = (event, prev) => {
       if (!r.error) old[r.symbol] = r;
     });
     const rows = event.rows.map((r) => (r.error && old[r.symbol] ? old[r.symbol] : r));
-    return { rows, at: event.at };
+    return { rows, at: event.at, blocked: event.blocked };
   }
   return prev;
 };
@@ -72,7 +73,7 @@ const pctCls = css({
   color: "#fff",
 });
 
-function renderMarket({ rows, at }) {
+function renderMarket({ rows, at, blocked }) {
   const title = cfg.title || t("market");
   if (!rows) {
     return (
@@ -82,7 +83,8 @@ function renderMarket({ rows, at }) {
     );
   }
   return (
-    <Card icon="💹" title={title} right={at ? timeOf(new Date(at)) : null}>
+    <Card icon="💹" title={title} right={(blocked ? "⏳ " : "") + (at ? timeOf(new Date(at)) : "")}>
+      {blocked && rows.every((r) => r.error) ? <Message text={t("rateLimited")} /> : null}
       {rows.map((r) => {
         if (r.error) {
           return (
