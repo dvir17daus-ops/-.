@@ -4,19 +4,21 @@ import { widget } from "./lib/config";
 import { Card, Message, Sparkline, Dot, widgetClass, Nothing, ellipsis as ellipsisCls } from "./lib/ui";
 import { t } from "./lib/i18n";
 import { num, signedPct, timeOf } from "./lib/format";
-import { normalizeSymbols, fetchQuotes, priceDigits, currencySign } from "./lib/market";
+import { normalizeSymbols, fetchQuotes, priceDigits } from "./lib/market";
 
 const cfg = widget("market");
 const symbols = normalizeSymbols(cfg.symbols);
 const enabled = cfg.enabled !== false && symbols.length > 0;
 
 export const className = widgetClass(cfg);
-export const refreshFrequency = Math.max(1, cfg.refreshMinutes || 2) * 60 * 1000;
+export const refreshFrequency = Math.max(1, cfg.refreshMinutes || 3) * 60 * 1000;
 export const initialState = { rows: null };
 
 export const command = enabled
   ? (dispatch) =>
-      fetchQuotes(symbols, cfg.range, cfg.interval).then((rows) => dispatch({ type: "DATA", rows, at: Date.now() }))
+      fetchQuotes(symbols, cfg.range, cfg.interval, refreshFrequency).then((rows) =>
+        dispatch({ type: "DATA", rows, at: Date.now() })
+      )
   : undefined;
 
 export const updateState = (event, prev) => {
@@ -104,7 +106,7 @@ function renderMarket({ rows, at }) {
             </span>
             <Sparkline data={r.closes} baseline={r.prev} color={up ? "#30D158" : "#FF453A"} width={46} height={20} />
             <span className={priceCls}>
-              {currencySign(r.currency)}
+              {r.sign}
               {num(r.price, priceDigits(r.price))}
             </span>
             <span className={pctCls} style={{ background: color }}>

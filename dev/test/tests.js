@@ -6,7 +6,8 @@ import { run } from "uebersicht";
 import { decode, parseFeed, mergeItems } from "../../desk-widgets/lib/feed.js";
 import { feedCmd, sh, qpath } from "../../desk-widgets/lib/shell.js";
 import { claudeCmd, parseClaude, parseStatus, resumeScript } from "../../desk-widgets/lib/claude.js";
-import { parseChart, chartUrl, priceDigits } from "../../desk-widgets/lib/market.js";
+import { parseChart, chartUrl, priceDigits, parseSpark, currencySign, fetchQuotes } from "../../desk-widgets/lib/market.js";
+import * as ueb from "uebersicht";
 import { merge } from "../../desk-widgets/lib/config.js";
 import { parseEvents, icalCmd } from "../../desk-widgets/calendar.jsx";
 import { parseTasks, toggleCmd } from "../../desk-widgets/tasks.jsx";
@@ -143,12 +144,88 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dwtest-"));
     const json = { chart: { result: [{ meta: { symbol: "AAPL", shortName: "Apple Inc.", currency: "USD", regularMarketPrice: 110, chartPreviousClose: 100, currentTradingPeriod: { regular: { start: now / 1000 - 100, end: now / 1000 + 100 } } }, indicators: { quote: [{ close: [100, null, 105, 110] }] } }], error: null } };
     const r = parseChart(json, { symbol: "AAPL" }, now);
     assert.strictEqual(r.name, "Apple Inc.");
+    assert.strictEqual(r.sign, "$");
     assert.strictEqual(Math.round(r.pct), 10);
     assert.deepStrictEqual(r.closes, [100, 105, 110]);
     assert.strictEqual(r.open, true);
     assert.ok(chartUrl("^GSPC").indexOf("/chart/%5EGSPC?range=1d") !== -1);
     assert.strictEqual(priceDigits(3.71), 3);
     assert.strictEqual(priceDigits(95000), 0);
+  });
+
+  await test("parseSpark (both response shapes) + currencySign", () => {
+    const flat = { AAPL: { symbol: "AAPL", timestamp: [1, 2, 3], close: [100, null, 102], chartPreviousClose: 98 }, "^GSPC": { symbol: "^GSPC", timestamp: [1], close: [6000], previousClose: 5900 } };
+    const a = parseSpark(flat);
+    assert.deepStrictEqual(a.AAPL.closes, [100, null, 102]);
+    assert.strictEqual(a.AAPL.prev, 98);
+    assert.strictEqual(a["^GSPC"].prev, 5900);
+    const nested = { spark: { result: [{ symbol: "ILS=X", response: [{ meta: { regularMarketPrice: 3.7, chartPreviousClose: 3.65, currency: "ILS" }, timestamp: [1, 2], indicators: { quote: [{ close: [3.66, 3.7] }] } }] }], error: null } };
+    const b = parseSpark(nested);
+    assert.strictEqual(b["ILS=X"].price, 3.7);
+    assert.strictEqual(b["ILS=X"].currency, "ILS");
+    assert.strictEqual(currencySign({ symbol: "^GSPC" }), "");
+    assert.strictEqual(currencySign({ symbol: "TEVA.TA" }), "");
+    assert.strictEqual(currencySign({ symbol: "ILS=X" }), "₪");
+    assert.strictEqual(currencySign({ symbol: "EURUSD=X" }), "$");
+    assert.strictEqual(currencySign({ symbol: "BTC-USD" }), "$");
+    assert.strictEqual(currencySign({ symbol: "NVDA" }), "$");
+    assert.strictEqual(currencySign({ symbol: "SAP.DE" }, "EUR"), "€");
+    assert.strictEqual(currencySign({ symbol: "NVDA", currency: "ILS" }), "₪");
+  });
+
+  await test("fetchQuotes: one request, cache, 429 backoff, fallback", async () => {
+    const store = {};
+    global.window = { localStorage: { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } } };
+    const syms = [{ symbol: "AAPL", name: "Apple" }, { symbol: "^GSPC" }];
+    const calls = [];
+    const spark = JSON.stringify({ AAPL: { symbol: "AAPL", timestamp: [1, 2], close: [100, 110], chartPreviousClose: 100 }, "^GSPC": { symbol: "^GSPC", timestamp: [1, 2], close: [6000, 6060], chartPreviousClose: 6000 } });
+    let mode = "ok";
+    ueb.__setRunner((cmd) => {
+      const url = (cmd.match(/'(https:[^']+)'/) || [])[1] || "";
+      calls.push(url);
+      if (mode === "429") return "Too Many Requests\r\n";
+      if (mode === "nospark") {
+        if (/spark/.test(url)) return "<html>404</html>";
+        const sym = decodeURIComponent(url.match(/chart\/([^?]+)/)[1]);
+        return JSON.stringify({ chart: { result: [{ meta: { regularMarketPrice: 50, chartPreviousClose: 40, currency: "USD" }, timestamp: [1], indicators: { quote: [{ close: [50] }] } }] } });
+      }
+      return spark;
+    });
+    // 1) single spark request for both symbols
+    let rows = await fetchQuotes(syms, "1d", "5m", 60000);
+    assert.strictEqual(calls.length, 1, "one request");
+    assert.ok(/spark\?symbols=AAPL,%5EGSPC/.test(calls[0]), calls[0]);
+    assert.strictEqual(rows[0].name, "Apple");
+    assert.strictEqual(Math.round(rows[0].pct), 10);
+    assert.strictEqual(rows[1].sign, "");
+    // 2) fresh cache: no new request
+    rows = await fetchQuotes(syms, "1d", "5m", 60000);
+    assert.strictEqual(calls.length, 1, "served from cache");
+    // 3) stale + rate limited: keeps old rows, backs off
+    const c = JSON.parse(store["desk-widgets:market:v1"]);
+    Object.keys(c.rows).forEach((k) => { c.rows[k].at -= 120000; });
+    store["desk-widgets:market:v1"] = JSON.stringify(c);
+    mode = "429";
+    rows = await fetchQuotes(syms, "1d", "5m", 60000);
+    assert.strictEqual(calls.length, 2);
+    assert.strictEqual(rows[0].price, 110, "kept last good data");
+    assert.ok(JSON.parse(store["desk-widgets:market:v1"]).blockedUntil > Date.now());
+    rows = await fetchQuotes(syms, "1d", "5m", 60000);
+    assert.strictEqual(calls.length, 2, "no requests while backing off");
+    // 4) spark broken: falls back to per-symbol requests, one at a time
+    for (const k in store) delete store[k];
+    mode = "nospark";
+    calls.length = 0;
+    rows = await fetchQuotes([{ symbol: "NVDA" }, { symbol: "MSFT" }], "1d", "5m", 60000);
+    assert.strictEqual(calls.length, 3);
+    assert.ok(/spark/.test(calls[0]) && /chart\/NVDA/.test(calls[1]) && /chart\/MSFT/.test(calls[2]), calls.join(" "));
+    assert.strictEqual(rows[0].price, 50);
+    // 5) no storage at all (private mode): still works
+    delete global.window;
+    mode = "ok";
+    rows = await fetchQuotes(syms, "1d", "5m", 60000);
+    assert.strictEqual(rows[0].price, 110);
+    ueb.__setRunner(null);
   });
 
   await test("config merge replaces position", () => {

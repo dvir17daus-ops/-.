@@ -41,7 +41,7 @@
 
   "shabbat": {
     "enabled": true,
-    "position": { "top": 557, "right": 20 },
+    "position": { "bottom": 20, "right": 20 },
     "latitude": null,
     "longitude": null,
     "timeZone": "Asia/Jerusalem",
@@ -108,7 +108,7 @@
 
   "news": {
     "enabled": true,
-    "position": { "bottom": 20, "right": 326 },
+    "position": { "bottom": 119, "right": 326 },
     "title": "חדשות",
     "icon": "📰",
     "maxItems": 4,
@@ -116,7 +116,7 @@
     "refreshMinutes": 10,
     "feeds": [
       { "name": "ynet", "url": "https://www.ynet.co.il/Integration/StoryRss2.xml" },
-      { "name": "וואלה", "url": "https://rss.walla.co.il/feed/1" },
+      { "name": "וואלה", "url": "https://www.walla.co.il/rss/feed/news/israel" },
       { "name": "Geektime", "url": "https://www.geektime.co.il/feed/" },
       { "name": "BBC", "url": "https://feeds.bbci.co.uk/news/world/rss.xml" }
     ],
@@ -143,7 +143,7 @@
     "title": "שוק ההון",
     "range": "1d",
     "interval": "5m",
-    "refreshMinutes": 2,
+    "refreshMinutes": 3,
     "symbols": [
       { "symbol": "^GSPC", "name": "S&P 500" },
       { "symbol": "^IXIC", "name": "נאסד\"ק" },
@@ -166,16 +166,16 @@
     "refreshMinutes": 10,
     "feeds": [
       { "name": "גלובס", "url": "https://www.globes.co.il/webservice/rss/rssfeeder.asmx/FeederNode?iID=585" },
-      { "name": "כלכליסט", "url": "https://www.calcalist.co.il/GeneralRSS/0,16335,L-8,00.xml" },
-      { "name": "CNBC", "url": "https://www.cnbc.com/id/100003114/device/rss/rss.html" },
-      { "name": "Yahoo Finance", "url": "https://finance.yahoo.com/news/rssindex" }
+      { "name": "גלובס עולם", "url": "https://www.globes.co.il/webservice/rss/rssfeeder.asmx/FeederNode?iID=1225" },
+      { "name": "BBC Business", "url": "https://feeds.bbci.co.uk/news/business/rss.xml" },
+      { "name": "CNBC", "url": "https://www.cnbc.com/id/100003114/device/rss/rss.html" }
     ],
     "keywords": []
   },
 
   "nowPlaying": {
     "enabled": true,
-    "position": { "bottom": 20, "right": 20 },
+    "position": { "bottom": 20, "right": 326 },
     "hideWhenIdle": false,
     "refreshSeconds": 3
   },
@@ -199,7 +199,7 @@
     "enabled": false,
     "position": { "bottom": 0, "left": 0, "right": 0 },
     "speedSeconds": 60,
-    "refreshMinutes": 2,
+    "refreshMinutes": 3,
     "useMarketSymbols": true,
     "symbols": []
   }

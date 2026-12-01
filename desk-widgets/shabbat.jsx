@@ -105,9 +105,12 @@ function renderShabbat({ week, holidays, place, error }) {
   const havdalah = items.filter((i) => i.category === "havdalah");
   const par = items.filter((i) => i.category === "parashat")[0];
   const today = startOfDay(new Date(now)).getTime();
+  // Multi-day holidays come as one item per day ("Chanukah: 1 Candle", "Chanukah: 2 Candles"...):
+  // show each holiday once, on its first upcoming day.
+  const base = (i) => name(i).split(":")[0].replace(/\s+(?:I|II|III|IV|V|VI|VII|VIII|[א-ח]׳)$/, "").trim();
   const upcoming = ((holidays && holidays.items) || [])
     .filter((i) => i.category === "holiday" && parseLocal(i.date) && parseLocal(i.date).getTime() >= today)
-    .filter((i, idx, arr) => arr.findIndex((j) => name(j) === name(i)) === idx)
+    .filter((i, idx, arr) => arr.findIndex((j) => base(j) === base(i)) === idx)
     .slice(0, cfg.upcomingHolidays === undefined ? 3 : cfg.upcomingHolidays);
   const hebcalPlace = week.location && week.location.title ? week.location.title.split(",")[0] : "";
   const location = place || (/^[-\d.\s]+$/.test(hebcalPlace) ? "" : hebcalPlace);
@@ -131,7 +134,7 @@ function renderShabbat({ week, holidays, place, error }) {
             const days = Math.round((d.getTime() - today) / 86400000);
             return (
               <div className={hRow} key={h.date + h.title}>
-                <span dir="auto">{name(h)}</span>
+                <span dir="auto">{base(h)}</span>
                 <span className={hWhen}>{days === 0 ? t("today") : days === 1 ? t("tomorrow") : t("inDays", { n: days })}</span>
               </div>
             );

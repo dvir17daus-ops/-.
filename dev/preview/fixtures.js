@@ -91,7 +91,15 @@
   window.__mockRun = function (cmd) {
     let out = '';
     let m;
-    if ((m = cmd.match(/finance\/chart\/([^?']+)/))) out = JSON.stringify(chart(decodeURIComponent(m[1])));
+    if ((m = cmd.match(/finance\/spark\?symbols=([^&']+)/))) {
+      const res = {};
+      m[1].split(',').map(decodeURIComponent).forEach((sym) => {
+        const r = chart(sym).chart.result[0];
+        res[sym] = { symbol: sym, timestamp: r.closes ? [] : r.indicators.quote[0].close.map((_, i) => sec - (77 - i) * 300 - (sym === 'BTC-USD' ? 0 : 40000)), close: r.indicators.quote[0].close, chartPreviousClose: r.meta.chartPreviousClose };
+      });
+      out = JSON.stringify(res);
+    }
+    else if ((m = cmd.match(/finance\/chart\/([^?']+)/))) out = JSON.stringify(chart(decodeURIComponent(m[1])));
     else if (/open-meteo\.com\/v1\/forecast/.test(cmd)) out = JSON.stringify(weather);
     else if (/status\.claude\.com/.test(cmd)) out = JSON.stringify({ status: { indicator: 'none', description: 'All Systems Operational' }, incidents: [], components: [] });
     else if (/hebcal\.com\/shabbat/.test(cmd)) out = JSON.stringify(shabbat);

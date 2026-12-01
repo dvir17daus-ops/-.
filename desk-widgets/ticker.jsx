@@ -12,10 +12,12 @@ const symbols = normalizeSymbols(cfg.useMarketSymbols !== false && !(cfg.symbols
 const enabled = cfg.enabled !== false && symbols.length > 0;
 
 export const className = widgetClass(cfg, { width: "auto" });
-export const refreshFrequency = Math.max(1, cfg.refreshMinutes || 2) * 60 * 1000;
+export const refreshFrequency = Math.max(1, cfg.refreshMinutes || 3) * 60 * 1000;
 export const initialState = { rows: [] };
+// Same range/interval as the market widget, so both share one cached request.
 export const command = enabled
-  ? (dispatch) => fetchQuotes(symbols, "1d", "15m").then((rows) => dispatch({ type: "DATA", rows }))
+  ? (dispatch) =>
+      fetchQuotes(symbols, market.range, market.interval, refreshFrequency).then((rows) => dispatch({ type: "DATA", rows }))
   : undefined;
 export const updateState = (event, prev) => (event.type === "DATA" ? { rows: event.rows.filter((r) => !r.error) } : prev);
 
